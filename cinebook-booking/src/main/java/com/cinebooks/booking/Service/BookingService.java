@@ -3,6 +3,8 @@ package com.cinebooks.booking.Service;
 import com.cinebooks.booking.Dto.BookingRequest;
 import com.cinebooks.booking.Dto.BookingResponse;
 import com.cinebooks.booking.Entity.Booking;
+import com.cinebooks.booking.Movie.Dto.MovieResponse;
+import com.cinebooks.booking.Movie.client.MovieClient;
 import com.cinebooks.booking.Repository.BookingRepository;
 import lombok.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,17 +19,27 @@ import java.util.List;
 @Service
 @Getter
 @Setter
-@RequiredArgsConstructor
-@AllArgsConstructor
 public class BookingService {
 
-    @Autowired
-    private BookingRepository bookingRepository;
+    private final BookingRepository bookingRepository;
 
-    private static final BigDecimal TICKET_PRICE = new BigDecimal("250.00");
+    private final MovieClient movieClient;
+
+    public BookingService(BookingRepository bookingRepository, MovieClient movieClient) {
+        this.bookingRepository = bookingRepository;
+        this.movieClient = movieClient;
+    }
+
+//    private static final BigDecimal TICKET_PRICE = new BigDecimal("250.00");
 
     public BookingResponse CreateBooking(BookingRequest request) {
-        BigDecimal totalAmount = TICKET_PRICE.multiply(BigDecimal.valueOf(request.getNumberOfTickets()));
+        //Get movie details from Movie Service
+        MovieResponse movie = movieClient.getMovieById(request.getMovieId());
+
+        //Calculate total amount using the movie ticket price
+        BigDecimal totalAmount = movie.getTicketPrice()
+                .multiply(BigDecimal.valueOf(request.getNumberOfTickets()));
+
         Booking booking = new Booking();
         booking.setUserId(request.getUserId());
         booking.setMovieId(request.getMovieId());
@@ -46,14 +58,14 @@ public class BookingService {
     }
 
     public BookingResponse getBookingById(Long id) {
-        Booking booking = bookingRepository.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
+        Booking booking = bookingRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
         return convertToResponse(booking);
     }
 
     public BookingResponse cancelBooking(Long id) throws ResponseStatusException {
-        Booking booking = bookingRepository.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
-        if("CANCELLED".equals(booking.getBookingStatus())){
-            throw new ResponseStatusException(HttpStatus.CONFLICT,"Booking is already cancelled");
+        Booking booking = bookingRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
+        if ("CANCELLED".equals(booking.getBookingStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Booking is already cancelled");
         }
         booking.setBookingStatus("CANCELLED");
         Booking updatedBooking = bookingRepository.save(booking);
